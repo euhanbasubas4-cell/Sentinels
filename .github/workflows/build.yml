@@ -1,4 +1,3 @@
-
 name: Build Sentinels
 
 on:
@@ -13,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Compile Sentinels
+    name: Build Sentinels
     runs-on: ubuntu-latest
 
     steps:
@@ -25,21 +24,23 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
 
-      - name: Verify Java
-        run: java -version
-
-      - name: Locate Maven Project
+      - name: Find Maven Project
         id: project
         shell: bash
         run: |
-          POM=$(find . -name pom.xml \
+          echo "Repository files:"
+          find . -maxdepth 5 -type f | head -200
+
+          POM=$(find . \
+            -type f \
+            -name pom.xml \
             -not -path './.git/*' \
             -print -quit)
 
           if [ -z "$POM" ]; then
-            echo "ERROR: No pom.xml found!"
+            echo "::error::No pom.xml found in repository."
+            echo "Make sure you uploaded the Sentinels Maven source code."
             exit 1
           fi
 
@@ -47,31 +48,12 @@ jobs:
           echo "Found Maven project: $POM"
 
       - name: Build Sentinels
-        run: |
-          mvn -B -ntp -f "${{ steps.project.outputs.pom }}" clean package
+        run: mvn -B -ntp -f "${{ steps.project.outputs.pom }}" clean package
 
-      - name: Locate JAR
-        id: jar
-        shell: bash
-        run: |
-          JAR=$(find . -type f \
-            -path '*/target/*.jar' \
-            ! -name '*-sources.jar' \
-            ! -name '*-javadoc.jar' \
-            | head -n 1)
-
-          if [ -z "$JAR" ]; then
-            echo "ERROR: No plugin JAR generated!"
-            exit 1
-          fi
-
-          echo "jar=$JAR" >> "$GITHUB_OUTPUT"
-          echo "Generated: $JAR"
-
-      - name: Upload Sentinels JAR
+      - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: Sentinels-Paper-26.2
-          path: ${{ steps.jar.outputs.jar }}
+          path: '**/target/*.jar'
           if-no-files-found: error
           retention-days: 14
