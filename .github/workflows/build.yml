@@ -1,0 +1,77 @@
+
+name: Build Sentinels
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compile Sentinels
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Verify Java
+        run: java -version
+
+      - name: Locate Maven Project
+        id: project
+        shell: bash
+        run: |
+          POM=$(find . -name pom.xml \
+            -not -path './.git/*' \
+            -print -quit)
+
+          if [ -z "$POM" ]; then
+            echo "ERROR: No pom.xml found!"
+            exit 1
+          fi
+
+          echo "pom=$POM" >> "$GITHUB_OUTPUT"
+          echo "Found Maven project: $POM"
+
+      - name: Build Sentinels
+        run: |
+          mvn -B -ntp -f "${{ steps.project.outputs.pom }}" clean package
+
+      - name: Locate JAR
+        id: jar
+        shell: bash
+        run: |
+          JAR=$(find . -type f \
+            -path '*/target/*.jar' \
+            ! -name '*-sources.jar' \
+            ! -name '*-javadoc.jar' \
+            | head -n 1)
+
+          if [ -z "$JAR" ]; then
+            echo "ERROR: No plugin JAR generated!"
+            exit 1
+          fi
+
+          echo "jar=$JAR" >> "$GITHUB_OUTPUT"
+          echo "Generated: $JAR"
+
+      - name: Upload Sentinels JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sentinels-Paper-26.2
+          path: ${{ steps.jar.outputs.jar }}
+          if-no-files-found: error
+          retention-days: 14
